@@ -39,11 +39,24 @@ stages:
     pool:
       vmImage: ubuntu-latest
     steps:
-    - template: templates/terraform-template.yml
-      parameters:
-        environment: dev
-        varFile: 'environments/dev.tfvars'
-        action: 'apply'
+    - task: AzureCLI@2
+      displayName: 'Install Terraform and apply Dev infrastructure'
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -e
+          TERRAFORM_VERSION=1.5.7
+          curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
+          unzip -o /tmp/terraform.zip -d /tmp
+          chmod +x /tmp/terraform
+          export PATH=/tmp:$PATH
+          terraform version
+          cd "$(Build.SourcesDirectory)/terraform"
+          terraform init -input=false
+          terraform validate
+          terraform apply -auto-approve -var-file="environments/dev.tfvars"
 
 - stage: DeployDev
   displayName: Deploy to Dev
@@ -70,11 +83,24 @@ stages:
     pool:
       vmImage: ubuntu-latest
     steps:
-    - template: templates/terraform-template.yml
-      parameters:
-        environment: prod
-        varFile: 'environments/prod.tfvars'
-        action: 'apply'
+    - task: AzureCLI@2
+      displayName: 'Install Terraform and apply Prod infrastructure'
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -e
+          TERRAFORM_VERSION=1.5.7
+          curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
+          unzip -o /tmp/terraform.zip -d /tmp
+          chmod +x /tmp/terraform
+          export PATH=/tmp:$PATH
+          terraform version
+          cd "$(Build.SourcesDirectory)/terraform"
+          terraform init -input=false
+          terraform validate
+          terraform apply -auto-approve -var-file="environments/prod.tfvars"
 
 - stage: DeployProd
   displayName: Deploy to Prod and inspect health
