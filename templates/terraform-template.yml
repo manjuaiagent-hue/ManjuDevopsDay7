@@ -1,0 +1,31 @@
+parameters:
+  - name: environment
+    type: string
+  - name: varFile
+    type: string
+  - name: action
+    type: string
+    default: apply
+
+steps:
+- task: TerraformInstaller@0
+  displayName: Install Terraform
+  inputs:
+    terraformVersion: '1.5.7'
+
+- task: AzureCLI@2
+  displayName: 'Run Terraform ${{ parameters.action }} for ${{ parameters.environment }}'
+  inputs:
+    azureSubscription: '$(azureServiceConnection)'
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: |
+      set -e
+      cd $(Build.SourcesDirectory)/terraform
+      terraform init -input=false
+      terraform validate
+      if [ '${{ parameters.action }}' == 'plan' ]; then
+        terraform plan -var-file=${{ parameters.varFile }} -out=$(Build.ArtifactStagingDirectory)/${{ parameters.environment }}.tfplan
+      else
+        terraform apply -auto-approve -var-file=${{ parameters.varFile }}
+      fi

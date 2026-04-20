@@ -1,0 +1,12 @@
+parameters:
+  - name: targetEnvironment
+    type: string
+
+steps:
+- task: UsePythonVersion@0
+  inputs:
+    versionSpec: '3.x'
+- script: |
+    echo "Running automated health inspection for ${{ parameters.targetEnvironment }}"
+    python scripts/run_health_check.py --environment ${{ parameters.targetEnvironment }}
+  displayName: Automated health inspection

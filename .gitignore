@@ -1,0 +1,10 @@
+__pycache__/
+.deployed/
+deployed/
+*.pyc
+*.pyo
+.env
+.vscode/
+
+terraform/.terraform/
+*.tfplan

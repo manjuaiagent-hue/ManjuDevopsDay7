@@ -1,0 +1,20 @@
+parameters:
+  - name: appPath
+    type: string
+    default: app
+
+jobs:
+- job: Build
+  displayName: Build and validate app
+  pool:
+    vmImage: ubuntu-latest
+  steps:
+  - checkout: self
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.x'
+  - script: |
+      python -m pip install --upgrade pip
+      python -m pip install -r ${{ parameters.appPath }}/requirements.txt
+      python -m py_compile ${{ parameters.appPath }}/main.py scripts/provision_environment.py scripts/run_health_check.py
+    displayName: Install dependencies and validate Python

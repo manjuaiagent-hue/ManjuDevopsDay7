@@ -1,0 +1,14 @@
+parameters:
+  - name: targetEnvironment
+    type: string
+
+steps:
+- script: |
+    echo "Provisioning environment '${{ parameters.targetEnvironment }}'"
+    python scripts/provision_environment.py --environment ${{ parameters.targetEnvironment }}
+  displayName: Provision environment
+
+- script: |
+    echo "Deploying ${APP_NAME:-demo-app} to ${{ parameters.targetEnvironment }}"
+    echo "Using config file environments/${{ parameters.targetEnvironment }}.env"
+  displayName: Deploy application

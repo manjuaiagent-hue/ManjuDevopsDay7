@@ -1,0 +1,96 @@
+trigger:
+- main
+
+variables:
+  appName: demo-app
+  buildConfiguration: Release
+  azureServiceConnection: 'AzureServiceConnection'
+
+stages:
+- stage: Build
+  displayName: Build stage
+  jobs:
+  - template: templates/build-template.yml
+    parameters:
+      appPath: app
+
+- stage: Release
+  displayName: Explore release strategy recommendations
+  dependsOn: Build
+  jobs:
+  - job: ReleaseStrategy
+    displayName: Release strategy recommendations
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+    - script: |
+        echo "Release strategy recommendations:"
+        echo "1) Canary deployment for low-risk rollouts"
+        echo "2) Blue/Green deployment for zero-downtime releases"
+        echo "3) Rolling deployment for gradual traffic shift"
+      displayName: 'Display release strategy recommendations'
+
+- stage: ProvisionDevInfra
+  displayName: Provision Dev infrastructure
+  dependsOn: Release
+  jobs:
+  - job: TerraformDev
+    displayName: Provision Dev environment infrastructure
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+    - template: templates/terraform-template.yml
+      parameters:
+        environment: dev
+        varFile: 'environments/dev.tfvars'
+        action: 'apply'
+
+- stage: DeployDev
+  displayName: Deploy to Dev
+  dependsOn: ProvisionDevInfra
+  jobs:
+  - deployment: DeployDev
+    displayName: Deploy to Dev
+    environment: 'Demo-Dev'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - template: templates/deploy-template.yml
+            parameters:
+              targetEnvironment: dev
+
+- stage: ProvisionProdInfra
+  displayName: Provision Prod infrastructure
+  dependsOn: DeployDev
+  condition: succeeded()
+  jobs:
+  - job: TerraformProd
+    displayName: Provision Prod environment infrastructure
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+    - template: templates/terraform-template.yml
+      parameters:
+        environment: prod
+        varFile: 'environments/prod.tfvars'
+        action: 'apply'
+
+- stage: DeployProd
+  displayName: Deploy to Prod and inspect health
+  dependsOn: ProvisionProdInfra
+  condition: succeeded()
+  jobs:
+  - deployment: DeployProd
+    displayName: Deploy to Prod
+    environment: 'Demo-Prod'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - template: templates/deploy-template.yml
+            parameters:
+              targetEnvironment: prod
+          - template: templates/health-check-template.yml
+            parameters:
+              targetEnvironment: prod
