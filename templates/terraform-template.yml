@@ -8,24 +8,25 @@ parameters:
     default: apply
 
 steps:
-- task: TerraformInstaller@0
-  displayName: Install Terraform
-  inputs:
-    terraformVersion: '1.5.7'
-
 - task: AzureCLI@2
-  displayName: 'Run Terraform ${{ parameters.action }} for ${{ parameters.environment }}'
+  displayName: 'Install Terraform and run ${{ parameters.action }} for ${{ parameters.environment }}'
   inputs:
     azureSubscription: '$(azureServiceConnection)'
     scriptType: bash
     scriptLocation: inlineScript
     inlineScript: |
       set -e
-      cd $(Build.SourcesDirectory)/terraform
+      TERRAFORM_VERSION=1.5.7
+      curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
+      unzip -o /tmp/terraform.zip -d /tmp
+      chmod +x /tmp/terraform
+      export PATH=/tmp:$PATH
+      terraform version
+      cd "$(Build.SourcesDirectory)/terraform"
       terraform init -input=false
       terraform validate
-      if [ '${{ parameters.action }}' == 'plan' ]; then
-        terraform plan -var-file=${{ parameters.varFile }} -out=$(Build.ArtifactStagingDirectory)/${{ parameters.environment }}.tfplan
+      if [ '${{ parameters.action }}' = 'plan' ]; then
+        terraform plan -var-file="${{ parameters.varFile }}" -out="$(Build.ArtifactStagingDirectory)/${{ parameters.environment }}.tfplan"
       else
-        terraform apply -auto-approve -var-file=${{ parameters.varFile }}
+        terraform apply -auto-approve -var-file="${{ parameters.varFile }}"
       fi
